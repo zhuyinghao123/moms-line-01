@@ -1,36 +1,63 @@
-"""Your Mom's Most Repeated Line: a program that writes one text to /output/entry.txt.
+"""Your Mom's Most Repeated Line.
 
-The competition's harness runs this program in a sandbox; it writes the
-entry text to $MAKEFUN_OUTPUT_DIR/entry.txt (default /output/entry.txt)
-and also prints it to stdout. The file holds the sentence exactly, with
-no trailing newline, so the entry is byte-identical on every run.
+A tiny program for the make.fun one-liner bounty: it writes a single
+sentence to ``entry.txt`` inside the output directory the harness gives
+it (``$MAKEFUN_OUTPUT_DIR``, falling back to ``/output``) and echoes the
+same sentence to stdout. The file holds the sentence with no trailing
+newline, so repeated runs produce byte-identical output.
 """
 
 import os
+import sys
 from pathlib import Path
 
+# The whole entry: one sentence, 146 characters, within the 200 limit.
 SENTENCE = "Close the fridge, you're not paying the electricity bill — and while you're standing there with the door open, decide what you want from life too."
 
+LIMIT_CHARS = 200  # competition ceiling for the entry text
+FILENAME = "entry.txt"
+DEFAULT_OUT_DIR = "/output"
 
-def write_entry(out_dir: str) -> Path:
-    """Write the sentence to entry.txt under out_dir and return its path.
 
-    Reads the file back after writing and refuses to report success
-    unless the bytes on disk are exactly the sentence, so a failed
-    or partial write can never pass as a good entry.
-    """
-    path = Path(out_dir) / "entry.txt"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(SENTENCE, encoding="utf-8")
-    if path.read_text(encoding="utf-8") != SENTENCE:
-        raise RuntimeError(f"entry.txt mismatch after writing {path}")
-    return path
+class EntryWriter:
+    """Writes the sentence to entry.txt and verifies what landed on disk."""
+
+    def __init__(self, out_dir: str) -> None:
+        self.target = Path(out_dir) / FILENAME
+
+    @staticmethod
+    def _encoded() -> bytes:
+        # One canonical encoding, used for both writing and verifying.
+        return SENTENCE.encode("utf-8")
+
+    def _guard_length(self) -> None:
+        # The rules cap the entry at 200 characters; refuse to emit more.
+        if len(SENTENCE) > LIMIT_CHARS:
+            raise ValueError(
+                "sentence is %d chars, over the %d limit"
+                % (len(SENTENCE), LIMIT_CHARS)
+            )
+
+    def write(self) -> Path:
+        self._guard_length()
+        self.target.parent.mkdir(parents=True, exist_ok=True)
+        payload = self._encoded()
+        self.target.write_bytes(payload)
+        # Read it back: only exact bytes on disk count as a good entry.
+        if self.target.read_bytes() != payload:
+            raise RuntimeError("entry.txt does not match the sentence")
+        return self.target
+
+
+def run(out_dir: str) -> int:
+    """Write the entry, echo it to stdout, and report success."""
+    EntryWriter(out_dir).write()
+    sys.stdout.write(SENTENCE + "\n")
+    return 0
 
 
 def main() -> int:
-    write_entry(os.environ.get("MAKEFUN_OUTPUT_DIR", "/output"))
-    print(SENTENCE)
-    return 0
+    return run(os.environ.get("MAKEFUN_OUTPUT_DIR", DEFAULT_OUT_DIR))
 
 
 if __name__ == "__main__":
