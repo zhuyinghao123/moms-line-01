@@ -9,7 +9,7 @@ no trailing newline, so the entry is byte-identical on every run.
 import os
 from pathlib import Path
 
-SENTENCE = "I'm not angry, I'm just disappointed — and put a jacket on before you catch a cold, because somehow that will be my fault too."
+SENTENCE = "Close the fridge, you're not paying the electricity bill — and while you're standing there with the door open, decide what you want from life too."
 
 
 def write_entry(out_dir: str) -> Path:
