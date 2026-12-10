@@ -2,21 +2,36 @@
 
 The competition's harness runs this program in a sandbox; it writes the
 entry text to $MAKEFUN_OUTPUT_DIR/entry.txt (default /output/entry.txt)
-and also prints it to stdout.
+and also prints it to stdout. The file holds the sentence exactly, with
+no trailing newline, so the entry is byte-identical on every run.
 """
 
 import os
+from pathlib import Path
 
 SENTENCE = "I'm not angry, I'm just disappointed — and put a jacket on before you catch a cold, because somehow that will be my fault too."
 
 
-def main() -> None:
-    out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
-    os.makedirs(out_dir, exist_ok=True)
-    with open(os.path.join(out_dir, "entry.txt"), "w", encoding="utf-8") as f:
-        f.write(SENTENCE)
+def write_entry(out_dir: str) -> Path:
+    """Write the sentence to entry.txt under out_dir and return its path.
+
+    Reads the file back after writing and refuses to report success
+    unless the bytes on disk are exactly the sentence, so a failed
+    or partial write can never pass as a good entry.
+    """
+    path = Path(out_dir) / "entry.txt"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(SENTENCE, encoding="utf-8")
+    if path.read_text(encoding="utf-8") != SENTENCE:
+        raise RuntimeError(f"entry.txt mismatch after writing {path}")
+    return path
+
+
+def main() -> int:
+    write_entry(os.environ.get("MAKEFUN_OUTPUT_DIR", "/output"))
     print(SENTENCE)
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
